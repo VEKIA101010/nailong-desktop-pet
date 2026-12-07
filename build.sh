@@ -38,11 +38,12 @@ cp "$BUILD/pet.icns" "$APPDIR/Contents/Resources/pet.icns"
 # 4. 修改 Info.plist
 PLIST="$APPDIR/Contents/Info.plist"
 PB=/usr/libexec/PlistBuddy
+VERSION=$(python3 -c "import json;print(json.load(open('package.json'))['version'])")
 $PB -c "Set :CFBundleDisplayName 桌宠" "$PLIST"
 $PB -c "Set :CFBundleName 桌宠" "$PLIST"
 $PB -c "Set :CFBundleIdentifier com.local.desktoppet" "$PLIST"
-$PB -c "Set :CFBundleShortVersionString 1.0.0" "$PLIST"
-$PB -c "Set :CFBundleVersion 1.0.0" "$PLIST"
+$PB -c "Set :CFBundleShortVersionString $VERSION" "$PLIST"
+$PB -c "Set :CFBundleVersion $VERSION" "$PLIST"
 $PB -c "Set :CFBundleIconFile pet.icns" "$PLIST"
 $PB -c "Delete :ElectronAsarIntegrity" "$PLIST" 2>/dev/null || true
 $PB -c "Add :LSUIElement bool true" "$PLIST" 2>/dev/null || $PB -c "Set :LSUIElement true" "$PLIST"

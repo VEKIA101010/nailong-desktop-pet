@@ -19,8 +19,12 @@
       <form id="form">
         <input id="title" type="text" maxlength="60" placeholder="要做什么？" autocomplete="off" />
         <div class="row">
-          <input id="due" type="datetime-local" />
+          <input id="due" type="datetime-local" title="DDL（必填）" />
           <button class="add" type="submit">添加</button>
+        </div>
+        <div class="row start-row">
+          <span>开始</span>
+          <input id="start" type="datetime-local" title="开始时间（可选）" />
         </div>
         <div id="error" class="error"></div>
       </form>

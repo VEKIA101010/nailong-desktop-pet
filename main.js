@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, Menu, Tray, nativeImage, screen, shell, dialog } = require('electron');
+const { app, BrowserWindow, ipcMain, Menu, Tray, nativeImage, screen, shell, dialog, clipboard } = require('electron');
 const { spawn } = require('child_process');
 const os = require('os');
 const path = require('path');
@@ -11,7 +11,7 @@ const BASE_W = 300;
 const BASE_H = 360;
 const SCALES = [0.4, 0.6, 0.8];
 const TODO_W = 300;
-const TODO_H = 420;
+const TODO_H = 470;
 const SNAPSHOT_DIR = process.env.PET_SNAPSHOT_DIR || '';
 const ICON_OUT = process.env.PET_ICON_OUT || '';
 const DEBUG_RUN = Boolean(SNAPSHOT_DIR || ICON_OUT);
@@ -78,7 +78,13 @@ function loadConfig() {
   if (!Array.isArray(config.todos)) config.todos = [];
   config.todos = config.todos
     .filter((t) => t && typeof t.title === 'string' && t.due)
-    .map((t) => ({ id: String(t.id || `${Date.now()}-${Math.random()}`), title: t.title.slice(0, 80), due: t.due }));
+    .map((t) => ({
+      id: String(t.id || `${Date.now()}-${Math.random()}`),
+      title: t.title.slice(0, 80),
+      due: t.due,
+      start: typeof t.start === 'string' ? t.start : '',
+      notified: t.notified && typeof t.notified === 'object' ? t.notified : {},
+    }));
   if (typeof config.todoOpen !== 'boolean') config.todoOpen = false;
   if (typeof config.launchConfigured !== 'boolean') config.launchConfigured = false;
 }
@@ -318,6 +324,176 @@ function checkTodoReminder() {
   win.webContents.send('pet:todo-remind', `「${tasks[0].title}」${remainText(diff)}，记得快点做哦`);
 }
 
+function fmtStartDate(iso) {
+  const d = new Date(iso);
+  return `${d.getMonth() + 1}月${d.getDate()}日 ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+}
+
+function startRemindText(task, key) {
+  const when = fmtStartDate(task.start);
+  if (key === 'week') return `「${task.title}」还有一周就开始啦（${when}），准备一下哦`;
+  if (key === 'day3') return `「${task.title}」还有 3 天就开始啦，别忘了哦`;
+  if (key === 'day1') return `「${task.title}」明天就要开始啦，记得准备！`;
+  return `「${task.title}」现在开始啦，加油！`;
+}
+
+function checkStartReminders() {
+  if (DEBUG_RUN || !win || !win.isVisible() || config.todoOpen) return;
+  const now = Date.now();
+  const tasks = config.todos
+    .filter((t) => t.start)
+    .sort((a, b) => new Date(a.start) - new Date(b.start));
+  for (const task of tasks) {
+    const startAt = new Date(task.start).getTime();
+    if (Number.isNaN(startAt)) continue;
+    if (!task.notified || typeof task.notified !== 'object') task.notified = {};
+    const marks = [
+      ['week', startAt - 7 * 86400000],
+      ['day3', startAt - 3 * 86400000],
+      ['day1', startAt - 86400000],
+      ['started', startAt],
+    ];
+    const pending = marks.filter(([key, at]) => now >= at && !task.notified[key]);
+    if (!pending.length) continue;
+    pending.forEach(([key]) => {
+      task.notified[key] = true;
+    });
+    saveConfig();
+    win.webContents.send('pet:todo-remind', startRemindText(task, pending[pending.length - 1][0]));
+    return;
+  }
+}
+
+const LEISURE_KEYS = [
+  'bilibili', '哔哩哔哩', '抖音', 'douyin', '爱奇艺', 'iqiyi', '腾讯视频', 'youku', '优酷',
+  'netflix', 'youtube', 'steam', 'epic games', '英雄联盟', 'league of legends', '原神', 'genshin',
+];
+
+let leisureStreak = 0;
+
+function frontmostInfo() {
+  return new Promise((resolve) => {
+    const script = `tell application "System Events"
+  set p to first application process whose frontmost is true
+  set n to name of p
+  try
+    set w to name of front window of p
+  on error
+    set w to ""
+  end try
+end tell
+return n & "|" & w`;
+    let out = '';
+    let done = false;
+    const finish = (value) => {
+      if (done) return;
+      done = true;
+      resolve(value);
+    };
+    let proc;
+    try {
+      proc = spawn('osascript', ['-e', script], { stdio: ['ignore', 'pipe', 'ignore'] });
+    } catch (_) {
+      finish('');
+      return;
+    }
+    const timer = setTimeout(() => {
+      try {
+        proc.kill();
+      } catch (_) {}
+      finish(out.trim());
+    }, 8000);
+    proc.stdout.on('data', (d) => {
+      out += d;
+    });
+    proc.on('close', () => {
+      clearTimeout(timer);
+      finish(out.trim());
+    });
+    proc.on('error', () => {
+      clearTimeout(timer);
+      finish('');
+    });
+  });
+}
+
+async function checkLeisure() {
+  if (DEBUG_RUN || !win || !win.isVisible()) return;
+  const info = await frontmostInfo();
+  if (!info) return;
+  const [app, title = ''] = info.split('|');
+  const hay = `${app} ${title}`.toLowerCase();
+  if (!LEISURE_KEYS.some((key) => hay.includes(key))) {
+    leisureStreak = 0;
+    return;
+  }
+  leisureStreak += 1;
+  if (leisureStreak < 3) return;
+  leisureStreak = 0;
+  if (Math.random() >= 0.3) return;
+  const lines = ['已经连续摸鱼三次啦，去学会儿吧～', '该学习/工作啦，别一直玩哦', '起来做点正事吧，我陪着你！'];
+  win.webContents.send('pet:study-remind', lines[Math.floor(Math.random() * lines.length)]);
+}
+
+let lastClipboardText = '';
+let clipboardTimer = null;
+
+function startClipboardWatch() {
+  try {
+    lastClipboardText = clipboard.readText();
+  } catch (_) {}
+  clipboardTimer = setInterval(() => {
+    if (!win || win.isDestroyed() || !win.isVisible()) return;
+    let text = '';
+    try {
+      text = clipboard.readText();
+    } catch (_) {
+      return;
+    }
+    if (!text || text === lastClipboardText) return;
+    lastClipboardText = text;
+    const trimmed = text.trim();
+    if (trimmed.length < 2 || trimmed.length > 5000) return;
+    if (!/[\p{L}]/u.test(trimmed)) return;
+    win.webContents.send('pet:clipboard', trimmed);
+  }, 900);
+}
+
+function translateText(raw) {
+  const text = String(raw || '').slice(0, 5000);
+  if (!text.trim()) {
+    notify('剪贴板里没有可翻译的文字哦');
+    return;
+  }
+  let prev = '';
+  try {
+    prev = clipboard.readText();
+  } catch (_) {}
+  if (prev !== text) {
+    try {
+      clipboard.writeText(text);
+    } catch (_) {}
+    lastClipboardText = text;
+  }
+  const script = `open -a Translate >/dev/null 2>&1
+sleep 1.2
+osascript -e 'tell application "System Events" to keystroke "v" using command down'`;
+  const proc = spawn('/bin/bash', ['-c', script]);
+  proc.on('close', (code) => {
+    if (code !== 0) notify('翻译窗口没打开，检查一下辅助功能权限～');
+  });
+  if (prev !== text) {
+    setTimeout(() => {
+      try {
+        if (clipboard.readText() === text) {
+          clipboard.writeText(prev);
+          lastClipboardText = prev;
+        }
+      } catch (_) {}
+    }, 3500);
+  }
+}
+
 function maybeMorningGreeting() {
   const today = new Date().toLocaleDateString('sv-SE');
   if (config.lastOpen === today) return;
@@ -455,6 +631,7 @@ function buildAppMenu() {
     },
     { label: '报个时间', click: () => sendAction('time') },
     { label: '报个天气', click: () => sendAction('weather') },
+    { label: '翻译剪贴板', click: () => translateText(clipboard.readText()) },
     { label: config.todoOpen ? '收起待办清单' : '显示待办清单', click: toggleTodoPanel },
     { type: 'separator' },
     { label: '玩扫雷', click: () => shell.openExternal('http://www.minesweeper.cn') },
@@ -556,6 +733,7 @@ async function runSnapshots() {
     { name: '13-morning', state: 'morning', t: 200 },
     { name: '14-belly', state: 'belly', t: 200 },
     { name: '15-hurt', state: 'hurt', t: 200 },
+    { name: '16-translate', state: 'idle', t: 200, translate: '把这段文字翻译一下' },
   ];
 
   await wait(1400);
@@ -568,6 +746,9 @@ async function runSnapshots() {
     await win.webContents.executeJavaScript(`window.__petDebug.setState(${JSON.stringify(shot.state)})`);
     if (shot.bubble) {
       await win.webContents.executeJavaScript(`window.__petDebug.say(${JSON.stringify(shot.bubble)})`);
+    }
+    if (shot.translate) {
+      await win.webContents.executeJavaScript(`window.__petDebug.showTranslate(${JSON.stringify(shot.translate)})`);
     }
     await wait(200);
     await win.webContents.executeJavaScript(`window.__petDebug.freeze(${shot.t})`);
@@ -645,6 +826,8 @@ ipcMain.handle('pet:get-scale', () => (DEBUG_RUN ? SNAP_SCALE : config.scale));
 
 ipcMain.handle('weather:get', () => getWeather());
 
+ipcMain.on('pet:translate', (_e, text) => translateText(text));
+
 /* ------------------------------ 待办 IPC ------------------------------- */
 
 ipcMain.handle('todo:get', () => ({
@@ -656,10 +839,23 @@ ipcMain.handle('todo:add', (_e, payload = {}) => {
   const title = String(payload.title || '').trim().slice(0, 60);
   const due = payload.due ? new Date(payload.due) : null;
   if (!title || !due || Number.isNaN(due.getTime())) return { ok: false };
+  const start = payload.start ? new Date(payload.start) : null;
+  const validStart = start && !Number.isNaN(start.getTime()) ? start : null;
+  const notified = {};
+  if (validStart) {
+    const at = validStart.getTime();
+    const now = Date.now();
+    if (now >= at - 7 * 86400000) notified.week = true;
+    if (now >= at - 3 * 86400000) notified.day3 = true;
+    if (now >= at - 86400000) notified.day1 = true;
+    if (now >= at) notified.started = true;
+  }
   config.todos.push({
     id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
     title,
     due: due.toISOString(),
+    start: validStart ? validStart.toISOString() : '',
+    notified,
   });
   config.todos.sort((a, b) => new Date(a.due) - new Date(b.due));
   saveConfig();
@@ -689,7 +885,12 @@ app.whenReady().then(() => {
 
   if (!DEBUG_RUN) {
     lastRemindAt = Date.now();
-    setInterval(checkTodoReminder, 60000);
+    setInterval(() => {
+      checkTodoReminder();
+      checkStartReminders();
+    }, 60000);
+    setInterval(checkLeisure, 60 * 60 * 1000);
+    startClipboardWatch();
     if (config.todoOpen) setTimeout(() => showTodoPanel(false), 600);
 
     if (!config.launchConfigured) {
