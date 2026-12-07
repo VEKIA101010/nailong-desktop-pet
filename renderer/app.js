@@ -139,7 +139,7 @@ function tick() {
 const STATE_CLASSES = Object.keys(CONFIG).map((n) => `state-${n}`);
 
 function restPose() {
-  if (Math.random() < 0.57) setAction('belly');
+  if (Math.random() < 0.33) setAction('belly');
   else setAction('idle');
 }
 
@@ -342,15 +342,12 @@ window.addEventListener('mouseleave', () => {
 function scheduleIdle() {
   clearTimeout(idleTimer);
   idleTimer = setTimeout(() => {
-    if (!isDebug && action === 'idle' && !dragging) {
-      if (Math.random() < 0.08) {
-        say(pick(CHATTER));
-      } else {
-        play(pick(IDLE_POOL), { say: Math.random() < 0.55 });
-      }
+    if (!isDebug && (action === 'idle' || action === 'belly') && !dragging) {
+      play(pick(IDLE_POOL), { say: Math.random() < 0.55 });
+      if (Math.random() < 0.08) say(pick(CHATTER));
     }
     scheduleIdle();
-  }, 7000 + Math.random() * 5000);
+  }, 2700 + Math.random() * 1000);
 }
 
 function sayTime() {
