@@ -11,7 +11,7 @@ const BASE_W = 300;
 const BASE_H = 360;
 const SCALES = [0.4, 0.6, 0.8];
 const TODO_W = 300;
-const TODO_H = 420;
+const TODO_H = 470;
 const SNAPSHOT_DIR = process.env.PET_SNAPSHOT_DIR || '';
 const ICON_OUT = process.env.PET_ICON_OUT || '';
 const DEBUG_RUN = Boolean(SNAPSHOT_DIR || ICON_OUT);
@@ -78,7 +78,13 @@ function loadConfig() {
   if (!Array.isArray(config.todos)) config.todos = [];
   config.todos = config.todos
     .filter((t) => t && typeof t.title === 'string' && t.due)
-    .map((t) => ({ id: String(t.id || `${Date.now()}-${Math.random()}`), title: t.title.slice(0, 80), due: t.due }));
+    .map((t) => ({
+      id: String(t.id || `${Date.now()}-${Math.random()}`),
+      title: t.title.slice(0, 80),
+      due: t.due,
+      start: typeof t.start === 'string' ? t.start : '',
+      notified: t.notified && typeof t.notified === 'object' ? t.notified : {},
+    }));
   if (typeof config.todoOpen !== 'boolean') config.todoOpen = false;
   if (typeof config.launchConfigured !== 'boolean') config.launchConfigured = false;
 }
@@ -316,6 +322,46 @@ function checkTodoReminder() {
   if (Date.now() - lastRemindAt < gap) return;
   lastRemindAt = Date.now();
   win.webContents.send('pet:todo-remind', `「${tasks[0].title}」${remainText(diff)}，记得快点做哦`);
+}
+
+function fmtStartDate(iso) {
+  const d = new Date(iso);
+  return `${d.getMonth() + 1}月${d.getDate()}日 ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+}
+
+function startRemindText(task, key) {
+  const when = fmtStartDate(task.start);
+  if (key === 'week') return `「${task.title}」还有一周就开始啦（${when}），准备一下哦`;
+  if (key === 'day3') return `「${task.title}」还有 3 天就开始啦，别忘了哦`;
+  if (key === 'day1') return `「${task.title}」明天就要开始啦，记得准备！`;
+  return `「${task.title}」现在开始啦，加油！`;
+}
+
+function checkStartReminders() {
+  if (DEBUG_RUN || !win || !win.isVisible() || config.todoOpen) return;
+  const now = Date.now();
+  const tasks = config.todos
+    .filter((t) => t.start)
+    .sort((a, b) => new Date(a.start) - new Date(b.start));
+  for (const task of tasks) {
+    const startAt = new Date(task.start).getTime();
+    if (Number.isNaN(startAt)) continue;
+    if (!task.notified || typeof task.notified !== 'object') task.notified = {};
+    const marks = [
+      ['week', startAt - 7 * 86400000],
+      ['day3', startAt - 3 * 86400000],
+      ['day1', startAt - 86400000],
+      ['started', startAt],
+    ];
+    const pending = marks.filter(([key, at]) => now >= at && !task.notified[key]);
+    if (!pending.length) continue;
+    pending.forEach(([key]) => {
+      task.notified[key] = true;
+    });
+    saveConfig();
+    win.webContents.send('pet:todo-remind', startRemindText(task, pending[pending.length - 1][0]));
+    return;
+  }
 }
 
 function maybeMorningGreeting() {
@@ -656,10 +702,23 @@ ipcMain.handle('todo:add', (_e, payload = {}) => {
   const title = String(payload.title || '').trim().slice(0, 60);
   const due = payload.due ? new Date(payload.due) : null;
   if (!title || !due || Number.isNaN(due.getTime())) return { ok: false };
+  const start = payload.start ? new Date(payload.start) : null;
+  const validStart = start && !Number.isNaN(start.getTime()) ? start : null;
+  const notified = {};
+  if (validStart) {
+    const at = validStart.getTime();
+    const now = Date.now();
+    if (now >= at - 7 * 86400000) notified.week = true;
+    if (now >= at - 3 * 86400000) notified.day3 = true;
+    if (now >= at - 86400000) notified.day1 = true;
+    if (now >= at) notified.started = true;
+  }
   config.todos.push({
     id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
     title,
     due: due.toISOString(),
+    start: validStart ? validStart.toISOString() : '',
+    notified,
   });
   config.todos.sort((a, b) => new Date(a.due) - new Date(b.due));
   saveConfig();
@@ -689,7 +748,10 @@ app.whenReady().then(() => {
 
   if (!DEBUG_RUN) {
     lastRemindAt = Date.now();
-    setInterval(checkTodoReminder, 60000);
+    setInterval(() => {
+      checkTodoReminder();
+      checkStartReminders();
+    }, 60000);
     if (config.todoOpen) setTimeout(() => showTodoPanel(false), 600);
 
     if (!config.launchConfigured) {

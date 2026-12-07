@@ -4,6 +4,7 @@ const emptyEl = document.getElementById('empty');
 const formEl = document.getElementById('form');
 const titleEl = document.getElementById('title');
 const dueEl = document.getElementById('due');
+const startEl = document.getElementById('start');
 const errEl = document.getElementById('error');
 
 let tasks = [];
@@ -37,6 +38,15 @@ function remainText(iso) {
   return `剩 ${Math.ceil(hr / 24)} 天`;
 }
 
+function startText(iso) {
+  const diff = new Date(iso).getTime() - Date.now();
+  if (diff <= 0) return '已开始';
+  const hr = Math.floor(diff / 3600000);
+  if (hr < 1) return '马上开始';
+  if (hr < 24) return `还有 ${hr} 小时开始`;
+  return `还有 ${Math.ceil(hr / 24)} 天开始`;
+}
+
 function render() {
   const arr = tasks.slice().sort((a, b) => new Date(a.due) - new Date(b.due));
   listEl.textContent = '';
@@ -60,6 +70,13 @@ function render() {
     if (new Date(task.due).getTime() < Date.now()) meta.classList.add('overdue');
 
     main.append(name, meta);
+
+    if (task.start) {
+      const startMeta = document.createElement('div');
+      startMeta.className = 'meta start';
+      startMeta.textContent = `开始 ${fmtDue(task.start)} · ${startText(task.start)}`;
+      main.append(startMeta);
+    }
 
     const del = document.createElement('button');
     del.className = 'del';
@@ -88,6 +105,7 @@ formEl.addEventListener('submit', async (e) => {
   e.preventDefault();
   const title = titleEl.value.trim();
   const due = dueEl.value;
+  const start = startEl.value;
   if (!title) {
     errEl.textContent = '先写一下要做什么吧';
     return;
@@ -96,10 +114,19 @@ formEl.addEventListener('submit', async (e) => {
     errEl.textContent = '给个 DDL 吧，我好提醒你';
     return;
   }
+  if (start && new Date(start) >= new Date(due)) {
+    errEl.textContent = '开始时间要早于 DDL 哦';
+    return;
+  }
   errEl.textContent = '';
-  const res = await api.addTodo({ title, due: new Date(due).toISOString() });
+  const res = await api.addTodo({
+    title,
+    due: new Date(due).toISOString(),
+    start: start ? new Date(start).toISOString() : '',
+  });
   if (res && res.ok) {
     titleEl.value = '';
+    startEl.value = '';
     titleEl.focus();
     await refresh();
   } else {
