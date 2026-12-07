@@ -1,7 +1,7 @@
 {
   "name": "desktop-pet",
   "productName": "桌宠",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "一只住在桌面上的黄色小桌宠",
   "main": "main.js",
   "private": true,

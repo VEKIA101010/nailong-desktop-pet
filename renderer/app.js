@@ -216,7 +216,19 @@ function spawnHearts(count) {
 
 hit.classList.add('interactive');
 
+const laughAudio = new Audio('assets/laugh.mp3');
+laughAudio.preload = 'auto';
+laughAudio.volume = 0.85;
+
 function poke() {
+  if (Math.random() < 0.1) {
+    play('laugh', { say: false });
+    try {
+      laughAudio.currentTime = 0;
+      laughAudio.play().catch(() => {});
+    } catch (_) {}
+    return;
+  }
   if (Math.random() < 0.2) {
     setAction('hurt');
     say(pick(HURT_LINES), 1400);
