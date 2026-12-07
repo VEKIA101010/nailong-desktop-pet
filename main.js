@@ -364,6 +364,75 @@ function checkStartReminders() {
   }
 }
 
+const LEISURE_KEYS = [
+  'bilibili', '哔哩哔哩', '抖音', 'douyin', '爱奇艺', 'iqiyi', '腾讯视频', 'youku', '优酷',
+  'netflix', 'steam', 'epic games', '英雄联盟', 'league of legends', '原神', 'genshin', '王者荣耀',
+];
+
+let leisureStreak = 0;
+
+function runLsappinfo(args, timeout = 3000) {
+  return new Promise((resolve) => {
+    let out = '';
+    let done = false;
+    const finish = (value) => {
+      if (done) return;
+      done = true;
+      resolve(value);
+    };
+    let proc;
+    try {
+      proc = spawn('/usr/bin/lsappinfo', args, { stdio: ['ignore', 'pipe', 'ignore'] });
+    } catch (_) {
+      finish('');
+      return;
+    }
+    const timer = setTimeout(() => {
+      try {
+        proc.kill();
+      } catch (_) {}
+      finish(out);
+    }, timeout);
+    proc.stdout.on('data', (d) => {
+      out += d;
+    });
+    proc.on('close', () => {
+      clearTimeout(timer);
+      finish(out);
+    });
+    proc.on('error', () => {
+      clearTimeout(timer);
+      finish('');
+    });
+  });
+}
+
+async function frontmostAppName() {
+  const front = (await runLsappinfo(['front'])).trim();
+  const asn = front.match(/ASN:[^\s]+/);
+  if (!asn) return '';
+  const info = await runLsappinfo(['info', '-only', 'name', asn[0]]);
+  const name = info.match(/="([^"]*)"/);
+  return name ? name[1] : '';
+}
+
+async function checkLeisure() {
+  if (DEBUG_RUN || !win || !win.isVisible()) return;
+  const name = await frontmostAppName();
+  if (!name) return;
+  const hay = name.toLowerCase();
+  if (!LEISURE_KEYS.some((key) => hay.includes(key))) {
+    leisureStreak = 0;
+    return;
+  }
+  leisureStreak += 1;
+  if (leisureStreak < 3) return;
+  leisureStreak = 0;
+  if (Math.random() >= 0.3) return;
+  const lines = ['已经连续摸鱼三次啦，去学会儿吧～', '该学习/工作啦，别一直玩哦', '起来做点正事吧，我陪着你！'];
+  win.webContents.send('pet:study-remind', lines[Math.floor(Math.random() * lines.length)]);
+}
+
 function maybeMorningGreeting() {
   const today = new Date().toLocaleDateString('sv-SE');
   if (config.lastOpen === today) return;
@@ -752,6 +821,7 @@ app.whenReady().then(() => {
       checkTodoReminder();
       checkStartReminders();
     }, 60000);
+    setInterval(checkLeisure, 60 * 60 * 1000);
     if (config.todoOpen) setTimeout(() => showTodoPanel(false), 600);
 
     if (!config.launchConfigured) {

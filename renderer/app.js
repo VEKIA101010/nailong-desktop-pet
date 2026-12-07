@@ -391,6 +391,12 @@ api.onNotice((text) => {
   say(text, 4200);
 });
 
+api.onStudyRemind((text) => {
+  if (!text) return;
+  play(pick(['wave', 'bite', 'shrug', 'sideEye']), { say: false });
+  say(text, 6000);
+});
+
 api.onScale((scale) => applyScale(scale));
 api.getScale().then(applyScale).catch(() => {});
 
