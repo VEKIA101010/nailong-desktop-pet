@@ -37,21 +37,21 @@ const FRAMES = {
 
 const CONFIG = {
   idle: { fps: 1 },
-  morning: { fps: 1, dur: 4200 },
-  wave: { fps: 3.5, dur: 4200 },
-  hug: { fps: 10, dur: 5000 },
-  laugh: { fps: 6, dur: 3800 },
-  bite: { fps: 1.3, dur: 4600 },
-  sad: { fps: 1, dur: 5200 },
-  sleep: { fps: 1, dur: 9000 },
-  sideEye: { fps: 1, dur: 4400 },
-  shrug: { fps: 1, dur: 4600 },
-  ignore: { fps: 1.4, dur: 5200 },
+  morning: { fps: 1, dur: 3600 },
+  wave: { fps: 3.5, dur: 3600 },
+  hug: { fps: 10, dur: 4200 },
+  laugh: { fps: 6, dur: 3200 },
+  bite: { fps: 1.3, dur: 4000 },
+  sad: { fps: 1, dur: 4200 },
+  sleep: { fps: 1, dur: 7000 },
+  sideEye: { fps: 1, dur: 3800 },
+  shrug: { fps: 1, dur: 4000 },
+  ignore: { fps: 1.4, dur: 4200 },
   hurt: { fps: 1, dur: 1500 },
   belly: { fps: 1 },
-  wiggle: { fps: 11, dur: 4800, pingpong: true },
-  spin: { fps: 15, dur: 2200, once: true },
-  hop: { fps: 1, dur: 2000 },
+  wiggle: { fps: 11, dur: 4200, pingpong: true },
+  spin: { fps: 15, dur: 1800, once: true },
+  hop: { fps: 1, dur: 1600 },
 };
 
 const QUOTES = {
@@ -78,7 +78,7 @@ const HURT_LINES = ['戳我干什么！', '诶呀好痛！', '打我做甚！', 
 const POKE_POOL = ['wave', 'hug', 'wiggle', 'hop', 'laugh', 'sideEye', 'bite', 'shrug', 'sad', 'belly'];
 const POKE_AFTER = ['wave', 'hug', 'wiggle', 'hop', 'sideEye', 'bite', 'shrug', 'ignore', 'sad', 'sleep', 'spin'];
 const IDLE_POOL = [
-  'belly', 'belly', 'belly', 'wave', 'hug', 'wiggle', 'sideEye', 'laugh',
+  'wave', 'hug', 'wiggle', 'sideEye', 'laugh',
   'bite', 'shrug', 'sad', 'ignore', 'sleep', 'hop',
 ];
 const HAPPY = new Set(['wave', 'hop', 'laugh', 'wiggle', 'hug']);
@@ -139,7 +139,7 @@ function tick() {
 const STATE_CLASSES = Object.keys(CONFIG).map((n) => `state-${n}`);
 
 function restPose() {
-  if (Math.random() < 0.6) setAction('belly');
+  if (Math.random() < 0.57) setAction('belly');
   else setAction('idle');
 }
 
@@ -343,14 +343,14 @@ function scheduleIdle() {
   clearTimeout(idleTimer);
   idleTimer = setTimeout(() => {
     if (!isDebug && action === 'idle' && !dragging) {
-      if (Math.random() < 0.22) {
+      if (Math.random() < 0.08) {
         say(pick(CHATTER));
       } else {
         play(pick(IDLE_POOL), { say: Math.random() < 0.55 });
       }
     }
     scheduleIdle();
-  }, 9000 + Math.random() * 9000);
+  }, 7000 + Math.random() * 5000);
 }
 
 function sayTime() {
