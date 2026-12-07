@@ -1,0 +1,14 @@
+{
+  "name": "desktop-pet",
+  "productName": "桌宠",
+  "version": "1.0.0",
+  "description": "一只住在桌面上的黄色小桌宠",
+  "main": "main.js",
+  "private": true,
+  "scripts": {
+    "start": "electron ."
+  },
+  "devDependencies": {
+    "electron": "^45.6.1"
+  }
+}

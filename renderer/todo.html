@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self' file:; img-src 'self' file: data:; style-src 'self' 'unsafe-inline' file:; script-src 'self' file:;"
+    />
+    <link rel="stylesheet" href="todo.css" />
+    <title>待办清单</title>
+  </head>
+  <body>
+    <div class="card">
+      <header>
+        <div class="title">待办清单</div>
+        <button id="close" class="icon-btn" title="收起">×</button>
+      </header>
+
+      <form id="form">
+        <input id="title" type="text" maxlength="60" placeholder="要做什么？" autocomplete="off" />
+        <div class="row">
+          <input id="due" type="datetime-local" />
+          <button class="add" type="submit">添加</button>
+        </div>
+        <div id="error" class="error"></div>
+      </form>
+
+      <div id="list" class="list"></div>
+      <div id="empty" class="empty">还没有任务，先加一个吧～</div>
+      <footer>收起后我只盯着最近的一件事，偶尔提醒你</footer>
+    </div>
+    <script src="todo.js"></script>
+  </body>
+</html>
