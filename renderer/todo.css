@@ -87,16 +87,6 @@ input:focus {
   min-width: 0;
 }
 
-.start-row {
-  align-items: center;
-}
-
-.start-row span {
-  flex: none;
-  font-size: 11px;
-  color: #a08c55;
-}
-
 button.add {
   flex: none;
   border: none;

@@ -3,7 +3,6 @@ const hit = document.getElementById('hit');
 const sprite = document.getElementById('sprite');
 const bubble = document.getElementById('bubble');
 const fx = document.getElementById('fx');
-const translateBtn = document.getElementById('translateBtn');
 const api = window.petAPI;
 
 const isDebug = new URLSearchParams(location.search).has('debug');
@@ -392,30 +391,6 @@ api.onNotice((text) => {
   say(text, 4200);
 });
 
-let clipboardText = '';
-let translateTimer = null;
-
-api.onClipboardText((text) => {
-  if (!text) return;
-  clipboardText = text;
-  translateBtn.classList.add('show');
-  clearTimeout(translateTimer);
-  translateTimer = setTimeout(() => translateBtn.classList.remove('show'), 9000);
-});
-
-translateBtn.addEventListener('click', (e) => {
-  e.stopPropagation();
-  if (!clipboardText) return;
-  api.translate(clipboardText);
-  translateBtn.classList.remove('show');
-});
-
-api.onStudyRemind((text) => {
-  if (!text) return;
-  play(pick(['wave', 'bite', 'shrug', 'sideEye']), { say: false });
-  say(text, 6000);
-});
-
 api.onScale((scale) => applyScale(scale));
 api.getScale().then(applyScale).catch(() => {});
 
@@ -456,10 +431,6 @@ if (isDebug) {
     },
     scale(s) {
       applyScale(s);
-    },
-    showTranslate(text) {
-      clipboardText = text;
-      translateBtn.classList.add('show');
     },
   };
 }

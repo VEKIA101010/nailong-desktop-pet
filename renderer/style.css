@@ -275,47 +275,6 @@ body.debug {
   }
 }
 
-/* -------------------------------- 翻译按钮 ------------------------------ */
-
-.translate-btn {
-  position: absolute;
-  right: 0;
-  bottom: 148px;
-  display: none;
-  z-index: 40;
-  border: none;
-  border-radius: 999px;
-  padding: 7px 12px;
-  background: linear-gradient(180deg, #ffd465, #f5b93d);
-  color: #5a4410;
-  font-family: inherit;
-  font-size: 15px;
-  font-weight: 800;
-  letter-spacing: 1px;
-  cursor: pointer;
-  box-shadow: 0 5px 14px rgba(120, 80, 0, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.7);
-}
-
-.translate-btn.show {
-  display: block;
-  animation: translatePop 0.18s ease-out;
-}
-
-.translate-btn:hover {
-  filter: brightness(1.05);
-}
-
-@keyframes translatePop {
-  from {
-    opacity: 0;
-    transform: scale(0.75);
-  }
-  to {
-    opacity: 1;
-    transform: scale(1);
-  }
-}
-
 #stage.dragging .sprite {
   animation: none;
   transform: translateY(-8px) rotate(3deg);

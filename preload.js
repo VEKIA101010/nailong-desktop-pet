@@ -17,8 +17,5 @@ contextBridge.exposeInMainWorld('petAPI', {
   closeTodo: () => ipcRenderer.send('todo:close'),
   onTodoUpdate: (cb) => ipcRenderer.on('todo:update', (_e, tasks) => cb(tasks)),
   onTodoRemind: (cb) => ipcRenderer.on('pet:todo-remind', (_e, text) => cb(text)),
-  onStudyRemind: (cb) => ipcRenderer.on('pet:study-remind', (_e, text) => cb(text)),
-  onClipboardText: (cb) => ipcRenderer.on('pet:clipboard', (_e, text) => cb(text)),
-  translate: (text) => ipcRenderer.send('pet:translate', text),
   onNotice: (cb) => ipcRenderer.on('pet:notice', (_e, text) => cb(text)),
 });
