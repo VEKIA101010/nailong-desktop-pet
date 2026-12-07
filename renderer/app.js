@@ -141,6 +141,7 @@ const STATE_CLASSES = Object.keys(CONFIG).map((n) => `state-${n}`);
 function restPose() {
   if (Math.random() < 0.33) setAction('belly');
   else setAction('idle');
+  scheduleIdle();
 }
 
 function setAction(name) {
@@ -342,11 +343,10 @@ window.addEventListener('mouseleave', () => {
 function scheduleIdle() {
   clearTimeout(idleTimer);
   idleTimer = setTimeout(() => {
-    if (!isDebug && (action === 'idle' || action === 'belly') && !dragging) {
+    if (!isDebug && !dragging && (action === 'idle' || action === 'belly')) {
       play(pick(IDLE_POOL), { say: Math.random() < 0.55 });
       if (Math.random() < 0.08) say(pick(CHATTER));
     }
-    scheduleIdle();
   }, 2700 + Math.random() * 1000);
 }
 
